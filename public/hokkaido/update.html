@@ -30,7 +30,7 @@ main{max-width:19em;padding:32px}img{display:block;margin:0 auto 20px}a{color:#1
       };
       w.addEventListener('statechange',watch);watch()
     });
-    if(!await caches.has('north-trip:'+home+'|open-5b75f11e448f'))throw Error('Not ready');
+    if(!await caches.has('north-trip:'+home+'|open-60ee2410b586'))throw Error('Not ready');
     location.replace(home);
   }catch{
     document.querySelector('p').textContent='暂时无法更新，请联网后再试。';

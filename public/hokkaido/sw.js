@@ -1,5 +1,5 @@
 const root=self.registration.scope,prefix='north-trip:'+root+'|';
-const build='open-5b75f11e448f',name=prefix+build;
+const build='open-60ee2410b586',name=prefix+build;
 const shell=new URL('index.html',root).href;
 const icons=['icon-192.png','icon-512.png','mask-512.png','manifest.webmanifest'].map(file=>new URL(file,root).href);
 async function readyPage(url,mode){
