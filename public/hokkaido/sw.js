@@ -1,37 +1,50 @@
-const root=self.registration.scope,prefix='north-trip:'+root+'|',name=prefix+'a8d8d7194a618a-snow-2';
-const resources=['index.html','guide-a8d8d7194a618a.bin','icon-192.png','icon-512.png','mask-512.png','manifest.webmanifest'].map(x=>new URL(x,root).href);
-self.addEventListener('install',event=>event.waitUntil((async()=>{
+const root=self.registration.scope,prefix='north-trip:'+root+'|';
+const build='open-5b75f11e448f',name=prefix+build;
+const shell=new URL('index.html',root).href;
+const icons=['icon-192.png','icon-512.png','mask-512.png','manifest.webmanifest'].map(file=>new URL(file,root).href);
+async function readyPage(url,mode){
+  const res=await fetch(url,{cache:mode});
+  if(!res.ok)return null;
+  const reader=res.clone().body.getReader();
+  let head='';
+  try{
+    while(head.length<640){
+      const {done,value}=await reader.read();
+      if(done)break;
+      head+=new TextDecoder().decode(value.subarray(0,640));
+      if(head.includes('data-guide="'+build+'"'))return res;
+    }
+  }finally{reader.cancel().catch(()=>{})}
+  return null;
+}
+self.addEventListener('install',evt=>evt.waitUntil((async()=>{
   const cache=await caches.open(name);
-  // An animation update should not cost another download of the photo archive.
-  const guide=resources[1];
-  const existing=await caches.match(guide);
-  if(existing && existing.ok)await cache.put(guide,existing);
-  const shell=resources[0];
-  const landing=await fetch(shell+'?build=a8d8d7194a618a-snow-2',{cache:'reload'});
-  if(!landing.ok||!(await landing.clone().text()).includes('data-build="a8d8d7194a618a-snow-2"')){
-    throw new Error('Shell is not ready on this edge');
-  }
-  await cache.put(shell,landing);
-  const missing=resources.filter(url=>url!==shell && (url!==guide || !existing?.ok));
-  await cache.addAll(missing.map(url=>new Request(url,{cache:'reload'})));
+  // Reuse the initial page request whenever possible.
+  const page=await readyPage(root,'force-cache')||await readyPage(shell+'?v='+build,'reload');
+  if(!page)throw Error('Waiting for the matching map edition');
+  await cache.put(shell,page);
+  await cache.addAll(icons.map(url=>new Request(url,{cache:'force-cache'})));
   await self.skipWaiting();
 })()));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{
-  for(const old of await caches.keys())if(old.startsWith(prefix)&&old!==name)await caches.delete(old);
+self.addEventListener('activate',evt=>evt.waitUntil((async()=>{
   await self.clients.claim();
+  for(const id of await caches.keys()){
+    if(id!==name && id.startsWith(prefix))await caches.delete(id);
+  }
 })()));
-self.addEventListener('fetch',event=>{
-  const req=event.request;
-  if(req.method!=='GET'||!req.url.startsWith(root))return;
-  const u=new URL(req.url);u.search='';u.hash='';
-  const link=u.href===root?resources[0]:u.href;
-  if(!resources.includes(link))return;
-  event.respondWith((async()=>{
+self.addEventListener('fetch',evt=>{
+  const r=evt.request;
+  if(r.method!=='GET'||!r.url.startsWith(root))return;
+  const url=new URL(r.url);
+  url.search='';url.hash='';
+  const dest=url.href===root?shell:url.href;
+  if(dest!==shell&&!icons.includes(dest))return;
+  evt.respondWith((async()=>{
     const cache=await caches.open(name);
-    const found=await cache.match(link);
-    if(found)return found;
-    const res=await fetch(link);
-    if(res.ok)await cache.put(link,res.clone());
-    return res;
+    const saved=await cache.match(dest);
+    if(saved)return saved;
+    const response=await fetch(r);
+    if(response.ok)await cache.put(dest,response.clone()).catch(()=>{});
+    return response;
   })());
 });
