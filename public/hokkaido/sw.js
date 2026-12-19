@@ -1,5 +1,5 @@
-const root=self.registration.scope,prefix='north-trip:'+root+'|',name=prefix+'a8f3854bdd7c56';
-const resources=['index.html','guide-a8f3854bdd7c56.bin','icon-192.png','icon-512.png','mask-512.png','manifest.webmanifest'].map(x=>new URL(x,root).href);
+const root=self.registration.scope,prefix='north-trip:'+root+'|',name=prefix+'a8d8d7194a618a';
+const resources=['index.html','guide-a8d8d7194a618a.bin','icon-192.png','icon-512.png','mask-512.png','manifest.webmanifest'].map(x=>new URL(x,root).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(name);
   await cache.addAll(resources.map(url=>new Request(url,{cache:'reload'})));
