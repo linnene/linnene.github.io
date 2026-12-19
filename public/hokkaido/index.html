@@ -29,12 +29,116 @@ progress{width:128px;height:5px;accent-color:#104e40;margin-top:24px}
 <button hidden id="retry" type="button">重新加载</button>
 <noscript>请用支持 JavaScript 的浏览器打开。</noscript>
 </main>
+<template id="snow-engine">
+<style>#powder{position:fixed;inset:0;z-index:11;overflow:hidden;pointer-events:none!important;user-select:none;-webkit-user-select:none;contain:strict;--sky:100vh}
+@supports (height:100lvh){#powder{--sky:100lvh}}
+#powder[hidden]{display:none!important}
+#powder .snow-ascii{position:absolute;top:0;display:block;width:max-content;pointer-events:none!important;white-space:pre;text-align:left;direction:ltr;font:600 var(--size)/.84 ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono","Courier New",monospace;font-synthesis:none;font-variant-ligatures:none;font-kerning:none;letter-spacing:0;word-spacing:0;line-break:normal;text-transform:none;color:#faffff;text-shadow:0 0 1.2px #174d55,0 1px 2px #174949c2;transform-origin:center;opacity:0;animation:ascii-fall var(--cycle) linear var(--start) infinite;will-change:transform,opacity}
+#powder .snow-ascii.ink{color:#477771;text-shadow:0 0 1px #ffffffe0,0 1px 2px #fff}
+body[data-style="night"] #powder .snow-ascii,#powder .snow-ascii.frost{color:#f8ffff;text-shadow:0 0 1.2px #124c56,0 1px 2px #123938cc}
+@keyframes ascii-fall{
+  0%{transform:translate3d(-50%,-80px,0);opacity:0}
+  9%{opacity:var(--alpha)}
+  12.5%{transform:translate3d(calc(-50% + var(--wind)),calc(var(--sky) * .125 - 65px),0)}
+  25%{transform:translate3d(calc(-50% + var(--wind) * .35),calc(var(--sky) * .25 - 50px),0)}
+  37.5%{transform:translate3d(calc(-50% - var(--wind) * .74),calc(var(--sky) * .375 - 35px),0)}
+  50%{transform:translate3d(calc(-50% - var(--wind) * .39),calc(var(--sky) * .50 - 20px),0)}
+  62.5%{transform:translate3d(calc(-50% + var(--wind) * .52),calc(var(--sky) * .625 - 5px),0)}
+  75%{transform:translate3d(calc(-50% + var(--wind) * .80),calc(var(--sky) * .75 + 10px),0)}
+  87.5%{transform:translate3d(calc(-50% - var(--wind) * .15),calc(var(--sky) * .875 + 25px),0)}
+  92%{opacity:var(--alpha)}
+  100%{transform:translate3d(calc(-50% - var(--wind)),calc(var(--sky) + 40px),0);opacity:0}
+}
+@media print,(prefers-reduced-motion:reduce){#powder{display:none!important}}
+#snowMotion{display:flex;align-items:center;justify-content:space-between;padding:12px 2px;min-height:52px;width:100%;color:var(--deep);font-weight:550}
+#snowMotion i{display:block;width:44px;height:26px;background:#a4b4af;border-radius:24px;padding:3px}
+#snowMotion i:after{content:"";display:block;width:20px;height:20px;background:white;border-radius:50%}
+#snowMotion[aria-checked=true] i{background:#125748}
+#snowMotion[aria-checked=true] i:after{transform:translateX(18px)}
+</style>
+<script>
+// Floating snow uses only transform and opacity after initial layout.
+;(()=>{
+  const setting='north-snow-v1', reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let enabled=true;
+  try{enabled=localStorage.getItem(setting)!=='off'}catch{}
+  const field=document.createElement('div');
+  field.id='powder';field.inert=true;field.setAttribute('aria-hidden','true');
+  const large=[
+    ['    +','  \\ | /',' \\ \\|/ /','--->*<---',' / /|\\ \\','  / | \\','    +'],
+    ['   \\|/',' *  |  *','  \\ | /','--- * ---','  / | \\',' *  |  *','   /|\\'],
+    ['  . | .','   \\|/','>---*---<','   /|\\','  \' | \''],
+    ['   \\|/',' \\\\ | //','  \\\\|//','-== + ==-','  //|\\\\',' // | \\\\','   /|\\']
+  ];
+  const mid=[
+    [' * | *','  \\|/','---*---','  /|\\',' * | *'],
+    ['  \\|/',' \\ | /','>--+--<',' / | \\','  /|\\'],
+    ['  .','\\ | /','--*--','/ | \\','  \''],
+    ['  |',' \\|/','--+--',' /|\\','  |']
+  ];
+  const small=[
+    ['\\|/','-*-','/|\\'],
+    [' \\|/','--+--',' /|\\'],
+    ['. .',' * ',"' '"],
+    [' +','+*+',' +']
+  ];
+  // Lanes are stable across address-bar changes and touch gestures.
+  const count=Math.min(44,Math.max(14,Math.round(innerWidth*innerHeight/26000)));
+  const offset=Math.random(), group=document.createDocumentFragment();
+  const rand=(lo,hi)=>lo+(hi-lo)*Math.random();
+  for(let i=0;i<count;i++){
+    const near=i%5===0, medium=!near&&i%2===0;
+    const set=near?large:medium?mid:small;
+    const rows=set[Math.floor(i/(near?5:2))%set.length];
+    const piece=document.createElement('span');
+    piece.className='snow-ascii '+(i%3===0?'ink':'frost');
+    piece.textContent=rows.join('\n');
+    const edge=near?13:6;
+    const lane=(i*.541381+offset)%1;
+    piece.style.left=(edge+lane*(100-2*edge))+'%';
+    const speed=near?rand(41,52):medium?rand(32,43):rand(23,36);
+    const cycle=(innerHeight+120)/speed;
+    const phase=(.20+i*.26213+rand(-.018,.018))%1;
+    const params={size:(near?rand(10,11.7):medium?rand(9,10.7):rand(8,9.8))+'px',
+      alpha:near?rand(.68,.83):medium?rand(.54,.7):rand(.38,.56),
+      cycle:cycle+'s',start:-phase*cycle+'s',wind:(i%2===0?1:-1)*rand(9,near?21:16)+'px'};
+    for(const [k,v] of Object.entries(params))piece.style.setProperty('--'+k,v);
+    group.append(piece)
+  }
+  field.append(group);
+  function sync(){
+    const active=enabled&&!reduce.matches;
+    field.hidden=!active;
+    const button=document.getElementById('snowMotion');
+    if(!button)return;
+    button.disabled=reduce.matches;
+    button.setAttribute('aria-checked',String(active));
+    button.querySelector('span').textContent=reduce.matches?'跟随系统减少动态效果':'ASCII 飘雪'
+  }
+  window.flipSnow=()=>{
+    enabled=!enabled;
+    try{localStorage.setItem(setting,enabled?'on':'off')}catch{}
+    sync()
+  };
+  window.syncSnow=sync;
+  if(reduce.addEventListener)reduce.addEventListener('change',sync);else reduce.addListener(sync);
+  sync();document.body.append(field)
+})();
+
+</script>
+</template>
 <script>
 (async function start(){
+  function attachSnow(html,css,js){
+  const style=html.indexOf('#powder{position:fixed'),endStyle=html.indexOf('<\/style>',style);
+  const effect=html.lastIndexOf('// Floating snow uses only transform'),endScript=html.lastIndexOf('<\/script>');
+  if(style<0||endStyle<style||effect<endStyle||endScript<effect)return html;
+  return html.slice(0,style)+css+html.slice(endStyle,effect)+js+'\n'+html.slice(endScript);
+}
   const label=document.getElementById('title'),detail=document.getElementById('detail');
   const wait=document.getElementById('wait'),again=document.getElementById('retry');
   const root=new URL('./',location.href).href, archive=new URL('./guide-a8d8d7194a618a.bin',root).href;
-  const version='north-trip:'+root+'|a8d8d7194a618a';
+  const version='north-trip:'+root+'|a8d8d7194a618a-ascii-1';
   const code=location.hash.slice(1);
   again.onclick=()=>location.reload();
   function message(title,text,retry=false){
@@ -137,6 +241,8 @@ progress{width:128px;height:5px;accent-color:#104e40;margin-top:24px}
   }
   if((code||first)&&navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   const notice=first||!!code;
+  const snow=document.getElementById('snow-engine').content;
+  html=attachSnow(html,snow.querySelector('style').textContent,snow.querySelector('script').textContent);
   document.open();
   document.write(html);
   document.close();

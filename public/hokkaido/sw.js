@@ -1,8 +1,13 @@
-const root=self.registration.scope,prefix='north-trip:'+root+'|',name=prefix+'a8d8d7194a618a';
+const root=self.registration.scope,prefix='north-trip:'+root+'|',name=prefix+'a8d8d7194a618a-ascii-1';
 const resources=['index.html','guide-a8d8d7194a618a.bin','icon-192.png','icon-512.png','mask-512.png','manifest.webmanifest'].map(x=>new URL(x,root).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(name);
-  await cache.addAll(resources.map(url=>new Request(url,{cache:'reload'})));
+  // An animation update should not cost another download of the photo archive.
+  const guide=resources[1];
+  const existing=await caches.match(guide);
+  if(existing && existing.ok)await cache.put(guide,existing);
+  const missing=resources.filter(url=>url!==guide || !existing?.ok);
+  await cache.addAll(missing.map(url=>new Request(url,{cache:'reload'})));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
