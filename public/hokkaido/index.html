@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f8f6">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>北海道 · 离线地图</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:#f5f8f6;color:#113f36;font-family:system-ui,sans-serif}
+main{text-align:center;width:min(90%,340px);padding:24px 0 10vh}
+img{width:80px;height:80px;display:block;margin:0 auto 22px}
+h1{font-size:22px;font-weight:600;margin:0 auto 10px}
+p{margin:0 auto;max-width:19em;color:#49675f;line-height:1.8;font-size:15px;text-wrap:pretty}
+button{border:0;background:#104e40;color:white;padding:13px 26px;border-radius:26px;margin:22px 0 0;font:inherit}
+progress{width:128px;height:5px;accent-color:#104e40;margin-top:24px}
+</style>
+</head>
+<body data-pagefind-ignore="all">
+<main aria-live="polite">
+<img alt="" src="./icon-192.png">
+<h1 id="title">北海道</h1>
+<p id="detail">正在打开离线地图…</p>
+<progress id="wait"></progress>
+<button hidden id="retry" type="button">重新加载</button>
+<noscript>请用支持 JavaScript 的浏览器打开。</noscript>
+</main>
+<script>
+(async function start(){
+  const label=document.getElementById('title'),detail=document.getElementById('detail');
+  const wait=document.getElementById('wait'),again=document.getElementById('retry');
+  const root=new URL('./',location.href).href, archive=new URL('./guide-a8f3854bdd7c56.bin',root).href;
+  const version='north-trip:'+root+'|a8f3854bdd7c56';
+  const code=location.hash.slice(1);
+  again.onclick=()=>location.reload();
+  function message(title,text,retry=false){
+    label.textContent=title;detail.textContent=text;wait.hidden=true;again.hidden=!retry;
+  }
+  function locked(){
+    message('私人地图','请在这台手机的 Chrome 里打开专属链接，或扫描专属二维码。');
+  }
+  function keyStore(){
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('north-offline-key',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('devices');
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=req.onblocked=()=>reject(new Error('storage'));
+    });
+  }
+  async function stored(key){
+    const db=await keyStore();
+    try{
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction('devices',key?'readwrite':'readonly');
+        const obj=tx.objectStore('devices');
+        const req=key?obj.put(key,root):obj.get(root);
+        tx.oncomplete=()=>resolve(req.result);
+        tx.onabort=tx.onerror=()=>reject(new Error('storage'));
+      });
+    }finally{db.close()}
+  }
+  function activate(reg){
+    if(reg.active && reg.active.state==='activated')return Promise.resolve();
+    return new Promise((resolve,reject)=>{
+      const worker=reg.installing||reg.waiting||reg.active;
+      if(!worker)return reject(new Error('worker'));
+      function changed(){
+        if(worker.state==='activated')resolve();
+        if(worker.state==='redundant')reject(new Error('install'));
+      }
+      worker.addEventListener('statechange',changed);changed();
+    });
+  }
+  let key;
+  if(code&&!/^[a-zA-Z0-9_-]{43}$/.test(code))return locked();
+  if(!crypto.subtle||!('serviceWorker' in navigator)||!window.DecompressionStream||!window.caches){
+    return message('请用 Chrome 打开','请在新版 Chrome 的普通标签页中打开完整专属链接。');
+  }
+  try{
+    if(code){
+      const bytes=Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+    }else key=await stored();
+  }catch{
+    return message('无法读取本机存储','请使用普通标签页并允许此网站保存数据，再打开专属链接。');
+  }
+  if(!key)return locked();
+  let bytes,first=false;
+  try{
+    const reg=await navigator.serviceWorker.getRegistration(root);
+    let response;
+    if(reg && reg.scope===root && reg.active && await caches.has(version)){
+      response=await (await caches.open(version)).match(archive);
+    }
+    if(!response){
+      first=true;
+      label.textContent='保存离线地图';
+      detail.textContent='首次下载约 13 MB，包含全部照片。请保持联网，等地图打开后再离开。';
+      const current=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+      await activate(current);
+      const cache=await caches.open(version);
+      response=await cache.match(archive);
+      if(!response){
+        // Recover an evicted resource even when the worker is already active.
+        response=await fetch(archive);
+        if(!response.ok)throw new Error('archive');
+        await cache.put(archive,response.clone());
+      }
+      if(!await cache.match(new URL('index.html',root).href))throw new Error('shell');
+    }
+    bytes=new Uint8Array(await response.arrayBuffer());
+  }catch{
+    return message('离线地图还没保存好','请检查网络和手机剩余空间，再重新加载。',true);
+  }
+  let html;
+  try{
+    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},key,bytes.subarray(12));
+    const stream=new Blob([clear]).stream().pipeThrough(new DecompressionStream('gzip'));
+    html=await new Response(stream).text();
+  }catch{
+    return message('没有解锁地图','请重新扫描专属二维码，确认使用的是完整链接。');
+  }
+  if(code){
+    try{
+      await stored(key);
+      history.replaceState(null,'',new URL('./',location.href).pathname);
+    }catch{
+      return message('手机尚未保存解锁信息','请在普通标签页允许网站保存数据，再重新加载。',true);
+    }
+  }
+  if((code||first)&&navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+  const notice=first||!!code;
+  document.open();
+  document.write(html);
+  document.close();
+  if(notice)setTimeout(()=>{
+    const el=document.getElementById('toast');
+    if(el){el.textContent='已保存到手机，可离线使用';el.hidden=false;setTimeout(()=>{if(el.textContent==='已保存到手机，可离线使用')el.hidden=true},5200)}
+  },180);
+})().catch(()=>{const el=document.getElementById('detail');if(el)el.textContent='请重新打开专属链接。'});
+</script>
+</body>
+</html>
