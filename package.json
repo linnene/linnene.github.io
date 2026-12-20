@@ -7,7 +7,8 @@
   },
   "scripts": {
     "dev": "npm run optimize:images && astro dev",
-    "build": "npm run optimize:images && astro sync && astro build && pagefind --site dist",
+    "build": "npm run optimize:images && astro sync && astro build && node tools/north/build.mjs && pagefind --site dist",
+    "test:north": "node --test tests/north/*.test.mjs && playwright test -c tests/north/playwright.config.mjs",
     "optimize:images": "node tools/optimize-images.mjs",
     "preview": "astro preview",
     "check": "astro check",
@@ -27,7 +28,9 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.9",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^25.9.2",
+    "esbuild": "^0.27.7",
     "typescript": "^6.0.3"
   }
 }

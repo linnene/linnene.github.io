@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN" data-version="__VERSION__">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>雪岸 · 北海道与青森</title>
+<meta name="theme-color" content="#eaf5ff"><meta name="referrer" content="no-referrer">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon-48.png"><link rel="apple-touch-icon" href="./icons/icon-180.png">
+<style>__CSS__</style>
+</head>
+<body data-pagefind-ignore="all">
+<main>
+ <section id="gallery">
+  <header class="hrow">
+    <button id="city" data-do="cities" aria-label="切换城市"><strong id="cn"></strong><span id="chev"></span><span id="en"></span></button>
+    <div class="spacer"></div>
+    <button class="icon" id="near" data-do="near" aria-label="查看附近"></button>
+    <button class="icon" data-do="info" aria-label="使用与离线状态" id="info"></button>
+  </header>
+  <nav class="strip" id="filters" aria-label="兴趣"></nav>
+  <div class="hrow" id="summary"><label><select id="zone" aria-label="片区"></select></label><div class="spacer"></div><span id="count"></span></div>
+  <div id="cards"></div>
+  <footer>照片随季节与展览变化，店内拍摄请先询问。<br><button data-do="top">回到顶部 ↑</button></footer>
+ </section>
+ <section id="mapView">
+  <div id="map" aria-label="离线矢量地图"></div>
+  <div id="mapTools" class="hrow">
+   <button class="glass" id="mapCity" data-do="cities"></button><span class="spacer"></span>
+   <button class="icon glass" data-do="fit" aria-label="回到全图"></button>
+   <button class="icon glass" data-do="near" aria-label="我的位置"></button>
+   <button class="icon glass" data-do="styles" aria-label="地图样式"></button>
+  </div>
+  <div id="mapTabs" class="strip"></div><div id="peek" hidden></div>
+  <div class="choosePin" hidden><span>移动地图，将中心对准地点</span><button class="primary" data-do="acceptPin">确认位置</button><button data-do="cancelPin">取消</button></div>
+ </section>
+</main>
+<nav id="dock" aria-label="旅行工具"></nav>
+<dialog id="panel" aria-labelledby="heading"><div class="handle"></div><button class="icon" data-do="close" id="close" aria-label="关闭"></button><section id="detail"></section></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>请用启用了 JavaScript 的浏览器打开地图。</noscript>
+<script>__LIB__</script>
+<script>__DATA__</script>
+<script>__APP__</script>
+</body></html>
